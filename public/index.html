@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RPC Wars</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Roboto Mono', 'Consolas', monospace;
+      background: #fafafa;
+      color: #1a1a1a;
+      min-height: 100vh;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem;
+    }
+
+    header {
+      border-bottom: 1px solid #ddd;
+      padding-bottom: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .subtitle {
+      color: #666;
+      font-size: 0.9rem;
+    }
+
+    section {
+      margin-bottom: 2rem;
+      padding: 1rem;
+      border: 1px solid #ddd;
+      background: #fff;
+    }
+
+    h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      margin-bottom: 1rem;
+      color: #333;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .prompt {
+      color: #666;
+    }
+
+    .prompt::before {
+      content: '$ ';
+      color: #999;
+    }
+
+    input, select {
+      font-family: inherit;
+      font-size: 14px;
+      padding: 0.5rem;
+      border: 1px solid #ccc;
+      background: #fff;
+      color: #1a1a1a;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #333;
+    }
+
+    .btn {
+      font-family: inherit;
+      font-size: 14px;
+      padding: 0.5rem 1rem;
+      background: #1a1a1a;
+      color: #fff;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #333;
+    }
+
+    .btn:disabled {
+      background: #999;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #fff;
+      color: #1a1a1a;
+      border: 1px solid #ccc;
+    }
+
+    .btn-secondary:hover {
+      background: #f5f5f5;
+    }
+
+    .btn-danger {
+      background: #fff;
+      color: #c00;
+      border: 1px solid #c00;
+      padding: 0.25rem 0.5rem;
+      font-size: 12px;
+    }
+
+    .btn-danger:hover {
+      background: #fee;
+    }
+
+    /* Endpoint Input */
+    .endpoint-form {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .endpoint-form input {
+      flex: 1;
+      min-width: 150px;
+    }
+
+    .endpoint-form input.name-input {
+      max-width: 120px;
+      flex: none;
+    }
+
+    /* Preset buttons */
+    .presets {
+      margin-bottom: 1rem;
+    }
+
+    .presets span {
+      color: #666;
+      margin-right: 0.5rem;
+    }
+
+    .preset-btn {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 0.25rem 0.5rem;
+      margin-right: 0.25rem;
+      margin-bottom: 0.25rem;
+      background: #f5f5f5;
+      border: 1px solid #ddd;
+      cursor: pointer;
+    }
+
+    .preset-btn:hover {
+      background: #eee;
+      border-color: #ccc;
+    }
+
+    /* Endpoint list */
+    .endpoint-list {
+      list-style: none;
+      font-size: 13px;
+    }
+
+    .endpoint-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #eee;
+    }
+
+    .endpoint-item:last-child {
+      border-bottom: none;
+    }
+
+    .endpoint-name {
+      font-weight: 600;
+      color: #0066cc;
+    }
+
+    .endpoint-url {
+      color: #666;
+      font-size: 12px;
+      max-width: 400px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Battle controls */
+    .controls {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .control-group label {
+      color: #666;
+    }
+
+    label.checkbox {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      cursor: pointer;
+    }
+
+    label.checkbox input {
+      width: auto;
+    }
+
+    /* Progress */
+    .progress {
+      margin: 1rem 0;
+      font-size: 13px;
+    }
+
+    .progress-bar {
+      height: 4px;
+      background: #eee;
+      margin-top: 0.5rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #1a1a1a;
+      width: 0%;
+      transition: width 0.2s;
+    }
+
+    /* Results */
+    .results-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    .results-table th {
+      text-align: left;
+      padding: 0.5rem;
+      border-bottom: 2px solid #1a1a1a;
+      font-weight: 600;
+    }
+
+    .results-table td {
+      padding: 0.5rem;
+      border-bottom: 1px solid #eee;
+    }
+
+    .results-table tr:hover {
+      background: #f9f9f9;
+    }
+
+    .rank {
+      font-weight: 600;
+      width: 50px;
+    }
+
+    .rank-1 { color: #b8860b; }
+    .rank-2 { color: #666; }
+    .rank-3 { color: #8b4513; }
+
+    .latency {
+      font-weight: 600;
+    }
+
+    .latency-range {
+      color: #666;
+      font-size: 12px;
+    }
+
+    .status-ok { color: #080; }
+    .status-warn { color: #c80; }
+    .status-err { color: #c00; }
+
+    .meta {
+      margin-top: 1rem;
+      padding-top: 1rem;
+      border-top: 1px solid #eee;
+      font-size: 12px;
+      color: #666;
+    }
+
+    /* Chart */
+    .chart-container {
+      margin-top: 1.5rem;
+      height: 250px;
+    }
+
+    .empty {
+      color: #999;
+      font-style: italic;
+    }
+
+    .hidden { display: none; }
+
+    /* Terminal output style */
+    .output {
+      background: #f5f5f5;
+      padding: 1rem;
+      font-size: 13px;
+      white-space: pre-wrap;
+      border: 1px solid #ddd;
+    }
+
+    .output .line {
+      margin-bottom: 0.25rem;
+    }
+
+    .output .success { color: #080; }
+    .output .error { color: #c00; }
+    .output .info { color: #666; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>RPC Wars</h1>
+      <p class="subtitle">Benchmark RPC providers head-to-head</p>
+    </header>
+
+    <!-- Add Endpoints -->
+    <section>
+      <h2>Add Endpoints</h2>
+
+      <div class="presets">
+        <span>Quick add:</span>
+        <button class="preset-btn" onclick="fillPreset('alchemy', 'https://eth-mainnet.g.alchemy.com/v2/')">Alchemy</button>
+        <button class="preset-btn" onclick="fillPreset('infura', 'https://mainnet.infura.io/v3/')">Infura</button>
+        <button class="preset-btn" onclick="fillPreset('quicknode', 'https://YOUR_SUBDOMAIN.quiknode.pro/')">QuickNode</button>
+        <button class="preset-btn" onclick="fillPreset('drpc', 'https://lb.drpc.org/ogrpc?network=ethereum&dkey=')">DRPC</button>
+      </div>
+
+      <div class="endpoint-form">
+        <input type="text" id="endpointName" class="name-input" placeholder="name">
+        <input type="text" id="endpointUrl" placeholder="https://... (paste full URL with API key)">
+        <button class="btn" onclick="addEndpoint()">Add</button>
+      </div>
+
+      <div id="endpointOutput" class="output hidden"></div>
+
+      <ul class="endpoint-list" id="endpointList">
+        <li class="empty">No endpoints configured. Add your RPC URLs above or use public endpoints.</li>
+      </ul>
+    </section>
+
+    <!-- Battle -->
+    <section>
+      <h2>Battle</h2>
+
+      <div class="controls">
+        <div class="control-group">
+          <label>Chain:</label>
+          <select id="chainSelect">
+            <option value="eth">Ethereum</option>
+            <option value="arb">Arbitrum</option>
+            <option value="base">Base</option>
+            <option value="op">Optimism</option>
+            <option value="polygon">Polygon</option>
+            <option value="bsc">BSC</option>
+          </select>
+        </div>
+
+        <div class="control-group">
+          <label>Rounds:</label>
+          <input type="number" id="roundsInput" value="10" min="1" max="100" style="width: 60px;">
+        </div>
+
+        <label class="checkbox">
+          <input type="checkbox" id="usePublic">
+          Use public endpoints
+        </label>
+
+        <label class="checkbox">
+          <input type="checkbox" id="allTests">
+          All 7 tests
+        </label>
+      </div>
+
+      <button class="btn" id="battleBtn" onclick="startBattle()">Run Battle</button>
+
+      <div class="progress hidden" id="progressContainer">
+        <span id="progressText">Starting...</span>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results -->
+    <section id="resultsSection">
+      <h2>Results</h2>
+      <div id="resultsContent">
+        <p class="empty">No results yet. Configure endpoints and run a battle.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let eventSource = null;
+
+    function fillPreset(name, urlTemplate) {
+      document.getElementById('endpointName').value = name;
+      document.getElementById('endpointUrl').value = urlTemplate;
+      document.getElementById('endpointUrl').focus();
+      document.getElementById('endpointUrl').setSelectionRange(urlTemplate.length, urlTemplate.length);
+    }
+
+    async function loadEndpoints() {
+      try {
+        const res = await fetch('/api/endpoints');
+        const data = await res.json();
+        renderEndpoints(data.endpoints);
+      } catch (err) {
+        console.error('Failed to load endpoints:', err);
+      }
+    }
+
+    function renderEndpoints(endpoints) {
+      const list = document.getElementById('endpointList');
+      if (endpoints.length === 0) {
+        list.innerHTML = '<li class="empty">No endpoints configured. Add your RPC URLs above or use public endpoints.</li>';
+        return;
+      }
+      list.innerHTML = endpoints.map(ep => {
+        // Mask API key in display
+        const maskedUrl = ep.url.replace(/([?&](?:key|apikey|dkey|api_key)=)[^&]+/gi, '$1***')
+                                 .replace(/(\/v\d\/)([a-zA-Z0-9_-]{20,})/, '$1***');
+        return `
+          <li class="endpoint-item">
+            <div>
+              <span class="endpoint-name">${ep.name}</span>
+              <span class="endpoint-url">${maskedUrl}</span>
+            </div>
+            <button class="btn-danger" onclick="removeEndpoint('${ep.name}')">remove</button>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function showOutput(message, type = 'info') {
+      const output = document.getElementById('endpointOutput');
+      output.classList.remove('hidden');
+      output.innerHTML = `<span class="${type}">${message}</span>`;
+      setTimeout(() => output.classList.add('hidden'), 3000);
+    }
+
+    async function addEndpoint() {
+      const name = document.getElementById('endpointName').value.trim();
+      const url = document.getElementById('endpointUrl').value.trim();
+
+      if (!name || !url) {
+        showOutput('Please enter both name and URL', 'error');
+        return;
+      }
+
+      try {
+        new URL(url);
+      } catch {
+        showOutput('Invalid URL format', 'error');
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/endpoints', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name, url }),
+        });
+        const data = await res.json();
+        if (data.success) {
+          showOutput(`Added "${name}"`, 'success');
+          document.getElementById('endpointName').value = '';
+          document.getElementById('endpointUrl').value = '';
+          loadEndpoints();
+        } else {
+          showOutput(data.message, 'error');
+        }
+      } catch (err) {
+        showOutput('Failed to add endpoint', 'error');
+      }
+    }
+
+    async function removeEndpoint(name) {
+      try {
+        await fetch(`/api/endpoints/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        showOutput(`Removed "${name}"`, 'success');
+        loadEndpoints();
+      } catch (err) {
+        showOutput('Failed to remove endpoint', 'error');
+      }
+    }
+
+    async function startBattle() {
+      const btn = document.getElementById('battleBtn');
+      const progressContainer = document.getElementById('progressContainer');
+      const progressFill = document.getElementById('progressFill');
+      const progressText = document.getElementById('progressText');
+
+      const usePublic = document.getElementById('usePublic').checked;
+
+      // Check if we have endpoints
+      if (!usePublic) {
+        const res = await fetch('/api/endpoints');
+        const data = await res.json();
+        if (data.endpoints.length < 2) {
+          alert('Add at least 2 endpoints or check "Use public endpoints"');
+          return;
+        }
+      }
+
+      btn.disabled = true;
+      progressContainer.classList.remove('hidden');
+      progressFill.style.width = '0%';
+      progressText.textContent = 'Connecting...';
+
+      // Setup SSE
+      if (eventSource) eventSource.close();
+      eventSource = new EventSource('/api/events');
+
+      eventSource.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        if (data.type === 'progress') {
+          const percent = Math.round((data.current / data.total) * 100);
+          progressFill.style.width = `${percent}%`;
+          progressText.textContent = `${percent}% | ${data.provider} > ${data.test}`;
+        }
+
+        if (data.type === 'complete') {
+          eventSource.close();
+          btn.disabled = false;
+          progressContainer.classList.add('hidden');
+          renderResults(data);
+        }
+      };
+
+      eventSource.onerror = () => {
+        btn.disabled = false;
+        progressContainer.classList.add('hidden');
+      };
+
+      // Start battle
+      const chain = document.getElementById('chainSelect').value;
+      const rounds = parseInt(document.getElementById('roundsInput').value);
+      const allTests = document.getElementById('allTests').checked;
+
+      try {
+        await fetch('/api/battle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chain, rounds, usePublic, allTests }),
+        });
+      } catch (err) {
+        alert('Failed to start battle');
+        btn.disabled = false;
+        progressContainer.classList.add('hidden');
+      }
+    }
+
+    function renderResults(data) {
+      const container = document.getElementById('resultsContent');
+      const ranks = ['1st', '2nd', '3rd'];
+
+      const rows = data.results.map((r, i) => {
+        const rank = i < 3 ? ranks[i] : `${i + 1}th`;
+        const rankClass = i < 3 ? `rank-${i + 1}` : '';
+
+        let statusClass = 'status-ok';
+        let statusText = 'OK';
+        if (r.timeoutCount > 0) {
+          statusClass = 'status-warn';
+          statusText = `${r.timeoutCount} timeout`;
+        } else if (r.errorCount > 0) {
+          statusClass = r.errorCount > 3 ? 'status-err' : 'status-warn';
+          statusText = `${r.errorCount} error${r.errorCount > 1 ? 's' : ''}`;
+        }
+
+        return `
+          <tr>
+            <td class="rank ${rankClass}">${rank}</td>
+            <td>${r.provider}</td>
+            <td class="latency">${r.avgLatency}ms</td>
+            <td class="latency-range">${r.minLatency}-${r.maxLatency}ms</td>
+            <td class="${statusClass}">${statusText}</td>
+          </tr>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>Rank</th>
+              <th>Provider</th>
+              <th>Avg</th>
+              <th>Range</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="meta">
+          ${data.chain} | ${data.rounds} rounds | ${data.tests.join(', ')}
+        </div>
+        <div class="chart-container">
+          <canvas id="latencyChart"></canvas>
+        </div>
+      `;
+
+      // Render chart
+      const ctx = document.getElementById('latencyChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.results.map(r => r.provider),
+          datasets: [
+            {
+              label: 'Avg (ms)',
+              data: data.results.map(r => r.avgLatency),
+              backgroundColor: '#1a1a1a',
+            },
+            {
+              label: 'P95 (ms)',
+              data: data.results.map(r => r.p95Latency),
+              backgroundColor: '#999',
+            },
+          ],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#333', font: { family: 'monospace' } },
+            },
+          },
+          scales: {
+            x: {
+              ticks: { color: '#333', font: { family: 'monospace' } },
+              grid: { color: '#eee' },
+            },
+            y: {
+              ticks: { color: '#333', font: { family: 'monospace' } },
+              grid: { color: '#eee' },
+            },
+          },
+        },
+      });
+    }
+
+    // Initialize
+    loadEndpoints();
+  </script>
+</body>
+</html>
