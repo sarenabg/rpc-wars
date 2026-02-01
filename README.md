@@ -2,6 +2,8 @@
 
 Benchmark your RPC providers head-to-head. Find out which one is actually fastest for your location.
 
+![RPC Wars Dashboard](public/assets/dashboard.png)
+
 ## Quick Start
 
 ```bash
@@ -67,7 +69,7 @@ rpcwars serve
 ```
 
 Features:
-- Add endpoints with API keys (keys are masked in display)
+- Add endpoints with API keys (keys are masked in display and never logged)
 - Quick-add presets for Alchemy, Infura, QuickNode, DRPC
 - Real-time progress updates
 - Results table with rankings
