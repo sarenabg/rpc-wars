@@ -15,7 +15,7 @@ configCommand
     try {
       new URL(url);
     } catch {
-      console.log(chalk.red(`Invalid URL: ${url}`));
+      console.log(chalk.red('Invalid RPC endpoint URL.'));
       process.exit(1);
     }
 
@@ -56,7 +56,7 @@ configCommand
 
     console.log(chalk.bold('\nConfigured Endpoints:\n'));
     for (const endpoint of endpoints) {
-      console.log(`  ${chalk.cyan(endpoint.name.padEnd(15))} ${chalk.dim(endpoint.url)}`);
+      console.log(`  ${chalk.cyan(endpoint.name.padEnd(15))} ${chalk.dim('credentials hidden')}`);
     }
     console.log();
   });

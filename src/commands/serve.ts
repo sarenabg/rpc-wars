@@ -3,7 +3,12 @@ import { createServer, IncomingMessage, ServerResponse } from 'http';
 import { readFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { listEndpoints, addEndpoint, removeEndpoint } from '../storage/config.js';
+import {
+  listEndpoints,
+  listEndpointSummaries,
+  addEndpoint,
+  removeEndpoint,
+} from '../storage/config.js';
 import { runBenchmark, rankProviders } from '../core/benchmark.js';
 import { TESTS, getDefaultTests } from '../core/tests.js';
 import { CHAINS } from '../constants/chains.js';
@@ -11,6 +16,9 @@ import { getPublicEndpoints, getSupportedChains } from '../constants/public-endp
 import type { RpcEndpoint } from '../types/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+export const DASHBOARD_HOST = '127.0.0.1';
+
+const LOCAL_HOSTNAMES = new Set([DASHBOARD_HOST, 'localhost']);
 
 // Find public folder - check multiple possible locations
 function findPublicFolder(): string {
@@ -51,37 +59,62 @@ function parseBody(req: IncomingMessage): Promise<any> {
   });
 }
 
-function cors(res: ServerResponse) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+function setSecurityHeaders(res: ServerResponse): void {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
 }
 
 function json(res: ServerResponse, data: object, status = 200) {
-  cors(res);
+  setSecurityHeaders(res);
   res.writeHead(status, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify(data));
 }
 
-async function handleRequest(req: IncomingMessage, res: ServerResponse) {
-  const url = new URL(req.url || '/', `http://${req.headers.host}`);
-  const path = url.pathname;
+function isTrustedRequest(req: IncomingMessage): boolean {
+  const host = req.headers.host;
+  if (!host) {
+    return false;
+  }
 
-  // CORS preflight
-  if (req.method === 'OPTIONS') {
-    cors(res);
-    res.writeHead(204);
-    res.end();
+  let requestOrigin: string;
+  try {
+    const requestUrl = new URL(`http://${host}`);
+    if (!LOCAL_HOSTNAMES.has(requestUrl.hostname)) {
+      return false;
+    }
+    requestOrigin = requestUrl.origin;
+  } catch {
+    return false;
+  }
+
+  const origin = req.headers.origin;
+  if (!origin) {
+    return true;
+  }
+
+  try {
+    return new URL(origin).origin === requestOrigin;
+  } catch {
+    return false;
+  }
+}
+
+async function handleRequest(req: IncomingMessage, res: ServerResponse) {
+  if (!isTrustedRequest(req)) {
+    json(res, { error: 'Forbidden' }, 403);
     return;
   }
 
+  const url = new URL(req.url || '/', `http://${req.headers.host}`);
+  const path = url.pathname;
+
   // SSE endpoint for live updates
   if (path === '/api/events' && req.method === 'GET') {
+    setSecurityHeaders(res);
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache',
       'Connection': 'keep-alive',
-      'Access-Control-Allow-Origin': '*',
     });
     sseClients.push(res);
     req.on('close', () => {
@@ -92,7 +125,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
 
   // API: Get endpoints
   if (path === '/api/endpoints' && req.method === 'GET') {
-    const endpoints = listEndpoints();
+    const endpoints = listEndpointSummaries();
     json(res, { endpoints });
     return;
   }
@@ -130,7 +163,20 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   // API: Run battle
   if (path === '/api/battle' && req.method === 'POST') {
     const body = await parseBody(req);
-    const { usePublic, chain = 'eth', rounds = 10, allTests = false } = body;
+    const usePublic = body.usePublic === true;
+    const chain = body.chain ?? 'eth';
+    const rounds = body.rounds ?? 10;
+    const allTests = body.allTests === true;
+
+    if (typeof chain !== 'string' || !getSupportedChains().includes(chain)) {
+      json(res, { error: 'Unsupported chain' }, 400);
+      return;
+    }
+
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 100) {
+      json(res, { error: 'Rounds must be an integer from 1 to 100' }, 400);
+      return;
+    }
 
     let endpoints: RpcEndpoint[];
     if (usePublic) {
@@ -183,6 +229,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   if (path === '/' || path === '/index.html') {
     try {
       const html = readFileSync(join(findPublicFolder(), 'index.html'), 'utf-8');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
       res.writeHead(200, { 'Content-Type': 'text/html' });
       res.end(html);
     } catch {
@@ -197,22 +244,25 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse) {
   res.end('Not found');
 }
 
+export function createDashboardServer() {
+  return createServer((req, res) => {
+    handleRequest(req, res).catch(err => {
+      console.error('Request error:', err);
+      json(res, { error: 'Internal server error' }, 500);
+    });
+  });
+}
+
 export const serveCommand = new Command('serve')
   .description('Start the web UI dashboard')
   .option('-p, --port <number>', 'Port to run on', '3000')
   .action((options) => {
     const port = parseInt(options.port, 10);
 
-    const server = createServer((req, res) => {
-      handleRequest(req, res).catch(err => {
-        console.error('Request error:', err);
-        res.writeHead(500);
-        res.end('Internal server error');
-      });
-    });
+    const server = createDashboardServer();
 
-    server.listen(port, () => {
+    server.listen(port, DASHBOARD_HOST, () => {
       console.log(`\n⚔️  RPC Wars Dashboard`);
-      console.log(`   http://localhost:${port}\n`);
+      console.log(`   http://${DASHBOARD_HOST}:${port}\n`);
     });
   });

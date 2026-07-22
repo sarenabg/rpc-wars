@@ -1,5 +1,8 @@
 # RPC Wars
 
+[![CI](https://github.com/sarenabg/rpc-wars/actions/workflows/ci.yml/badge.svg)](https://github.com/sarenabg/rpc-wars/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Benchmark your RPC providers head-to-head. Find out which one is actually fastest for your location.
 
 ![RPC Wars Dashboard](public/assets/dashboard.png)
@@ -7,6 +10,8 @@ Benchmark your RPC providers head-to-head. Find out which one is actually fastes
 ## Quick Start
 
 ```bash
+# Requires Node.js 22 or newer
+
 # Install dependencies
 npm install
 
@@ -69,11 +74,28 @@ rpcwars serve
 ```
 
 Features:
-- Add endpoints with API keys (keys are masked in display and never logged)
+- Add private endpoints without returning credential-bearing URLs to the browser
 - Quick-add presets for Alchemy, Infura, QuickNode, DRPC
 - Real-time progress updates
 - Results table with rankings
 - Latency chart visualization
+
+## Security and privacy
+
+- The dashboard listens on `127.0.0.1` only and rejects foreign browser origins and non-local `Host` headers.
+- Private endpoint URLs remain inside the local Node.js process; `/api/endpoints` returns provider names only.
+- Configuration is stored locally at `~/.rpcwars/config.json`. On POSIX systems, RPC Wars enforces `0700` permissions on the directory and `0600` on the file.
+- Endpoint URLs are stored as plaintext because the benchmark process must use them. Protect your local account and configuration file accordingly.
+- Passing a private URL as a CLI argument may save it in shell history. Use the local dashboard when that is a concern.
+
+## Development
+
+```bash
+npm ci
+npm run ci
+```
+
+The CI command type-checks, builds, and runs the security regression suite.
 
 ## Test Suite
 
@@ -105,4 +127,4 @@ Features:
 
 ## License
 
-MIT
+[MIT](LICENSE)
