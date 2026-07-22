@@ -353,7 +353,7 @@
 
       <div class="endpoint-form">
         <input type="text" id="endpointName" class="name-input" placeholder="name">
-        <input type="text" id="endpointUrl" placeholder="https://... (paste full URL with API key)">
+        <input type="password" id="endpointUrl" placeholder="https://... (paste full URL with API key)" autocomplete="off" spellcheck="false">
         <button class="btn" onclick="addEndpoint()">Add</button>
       </div>
 
@@ -438,31 +438,54 @@
 
     function renderEndpoints(endpoints) {
       const list = document.getElementById('endpointList');
+      list.replaceChildren();
+
       if (endpoints.length === 0) {
-        list.innerHTML = '<li class="empty">No endpoints configured. Add your RPC URLs above or use public endpoints.</li>';
+        const empty = document.createElement('li');
+        empty.className = 'empty';
+        empty.textContent = 'No endpoints configured. Add your RPC URLs above or use public endpoints.';
+        list.appendChild(empty);
         return;
       }
-      list.innerHTML = endpoints.map(ep => {
-        // Mask API key in display
-        const maskedUrl = ep.url.replace(/([?&](?:key|apikey|dkey|api_key)=)[^&]+/gi, '$1***')
-                                 .replace(/(\/v\d\/)([a-zA-Z0-9_-]{20,})/, '$1***');
-        return `
-          <li class="endpoint-item">
-            <div>
-              <span class="endpoint-name">${ep.name}</span>
-              <span class="endpoint-url">${maskedUrl}</span>
-            </div>
-            <button class="btn-danger" onclick="removeEndpoint('${ep.name}')">remove</button>
-          </li>
-        `;
-      }).join('');
+
+      endpoints.forEach(ep => {
+        const item = document.createElement('li');
+        item.className = 'endpoint-item';
+
+        const details = document.createElement('div');
+        const name = document.createElement('span');
+        name.className = 'endpoint-name';
+        name.textContent = ep.name;
+
+        const privacy = document.createElement('span');
+        privacy.className = 'endpoint-url';
+        privacy.textContent = ' credentials kept in local process';
+
+        const removeButton = document.createElement('button');
+        removeButton.className = 'btn-danger';
+        removeButton.textContent = 'remove';
+        removeButton.addEventListener('click', () => removeEndpoint(ep.name));
+
+        details.append(name, privacy);
+        item.append(details, removeButton);
+        list.appendChild(item);
+      });
     }
 
     function showOutput(message, type = 'info') {
       const output = document.getElementById('endpointOutput');
       output.classList.remove('hidden');
-      output.innerHTML = `<span class="${type}">${message}</span>`;
+      const messageElement = document.createElement('span');
+      messageElement.className = ['success', 'error', 'info'].includes(type) ? type : 'info';
+      messageElement.textContent = String(message);
+      output.replaceChildren(messageElement);
       setTimeout(() => output.classList.add('hidden'), 3000);
+    }
+
+    function escapeHtml(value) {
+      const element = document.createElement('span');
+      element.textContent = String(value);
+      return element.innerHTML;
     }
 
     async function addEndpoint() {
@@ -599,10 +622,10 @@
         return `
           <tr>
             <td class="rank ${rankClass}">${rank}</td>
-            <td>${r.provider}</td>
-            <td class="latency">${r.avgLatency}ms</td>
-            <td class="latency-range">${r.minLatency}-${r.maxLatency}ms</td>
-            <td class="${statusClass}">${statusText}</td>
+            <td>${escapeHtml(r.provider)}</td>
+            <td class="latency">${escapeHtml(r.avgLatency)}ms</td>
+            <td class="latency-range">${escapeHtml(r.minLatency)}-${escapeHtml(r.maxLatency)}ms</td>
+            <td class="${statusClass}">${escapeHtml(statusText)}</td>
           </tr>
         `;
       }).join('');
@@ -621,7 +644,7 @@
           <tbody>${rows}</tbody>
         </table>
         <div class="meta">
-          ${data.chain} | ${data.rounds} rounds | ${data.tests.join(', ')}
+          ${escapeHtml(data.chain)} | ${escapeHtml(data.rounds)} rounds | ${data.tests.map(escapeHtml).join(', ')}
         </div>
         <div class="chart-container">
           <canvas id="latencyChart"></canvas>
